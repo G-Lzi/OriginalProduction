@@ -1,0 +1,198 @@
+// Original Production - Prisma schema
+// SQLite for local dev (no PostgreSQL required). For production, switch provider to "postgresql" and set DATABASE_URL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============ CLIENTS ============
+model Client {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String?
+  phone        String?
+  address      String?  // legacy
+  companyName  String?  @map("company_name")
+  addressLine1 String?  @map("address_line1")
+  addressLine2 String?  @map("address_line2")
+  city         String?
+  postalCode   String?  @map("postal_code")
+  country      String?  @default("France")
+  siret        String?
+  tvaNumber    String?  @map("tva_number")
+  notes        String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  orders Order[]
+
+  @@map("clients")
+}
+
+// ============ ARTICLES ============
+model Article {
+  id              Int      @id @default(autoincrement())
+  reference       String?  @unique
+  name            String
+  description     String?
+  unitPrice       Float    @default(0) @map("unit_price")
+  category        String?
+  isActive        Int      @default(1) @map("is_active")
+  defaultTvaRate  Float?   @default(20) @map("default_tva_rate")
+  unit            String?  @default("unite")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  devisLines         DevisLine[]
+  devisTemplateLines DevisTemplateLine[]
+
+  @@map("articles")
+}
+
+// ============ ORDERS (Devis / Commandes) ============
+model Order {
+  id        Int    @id @default(autoincrement())
+  reference String @unique
+
+  // Client (denormalized for display + optional FK)
+  clientId     Int?     @map("client_id")
+  clientName   String   @map("client_name")
+  clientEmail  String?  @map("client_email")
+  clientPhone  String?  @map("client_phone")
+  clientAddress String? @map("client_address")
+
+  description String?
+  quantity    Int       @default(1)
+  unitPrice   Float     @default(0) @map("unit_price")
+  totalAmount Float     @default(0) @map("total_amount")
+  notes       String?
+
+  // Devis stage
+  devisStatus     String?  @default("brouillon") @map("devis_status")
+  devisCreatedAt  DateTime? @map("devis_created_at")
+  devisSentAt     DateTime? @map("devis_sent_at")
+  devisValidatedAt DateTime? @map("devis_validated_at")
+
+  // BAT stage
+  batStatus     String?  @default("na") @map("bat_status")
+  batCreatedAt  DateTime? @map("bat_created_at")
+  batSentAt     DateTime? @map("bat_sent_at")
+  batValidatedAt DateTime? @map("bat_validated_at")
+
+  // BDC stage
+  bdcStatus      String?  @default("na") @map("bdc_status")
+  bdcReceivedAt  DateTime? @map("bdc_received_at")
+  bdcReference   String?  @map("bdc_reference")
+
+  // Production stage
+  productionStatus      String?  @default("na") @map("production_status")
+  productionStartedAt   DateTime? @map("production_started_at")
+  productionCompletedAt DateTime? @map("production_completed_at")
+  productionNotes       String?  @map("production_notes")
+
+  // BL stage
+  blStatus      String?  @default("na") @map("bl_status")
+  blCreatedAt   DateTime? @map("bl_created_at")
+  blDeliveredAt DateTime? @map("bl_delivered_at")
+  blReference   String?  @map("bl_reference")
+
+  // Facture stage
+  factureStatus   String?  @default("na") @map("facture_status")
+  factureCreatedAt DateTime? @map("facture_created_at")
+  factureSentAt   DateTime? @map("facture_sent_at")
+  facturePaidAt   DateTime? @map("facture_paid_at")
+  factureReference String? @map("facture_reference")
+  factureDueDate  DateTime? @map("facture_due_date")
+
+  // Extended devis fields (migration V1)
+  validityDate   DateTime? @map("validity_date")
+  validityDays  Int?      @default(30) @map("validity_days")
+  cgvText        String?   @map("cgv_text")
+  paymentTerms   String?   @map("payment_terms")
+  globalDiscountType  String?  @default("none") @map("global_discount_type")
+  globalDiscountValue Float?   @default(0) @map("global_discount_value")
+  totalHt        Float?    @default(0) @map("total_ht")
+  totalTva       Float?    @default(0) @map("total_tva")
+  totalTtc       Float?    @default(0) @map("total_ttc")
+  templateId     Int?      @map("template_id")
+  duplicatedFromId Int?    @map("duplicated_from_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  client   Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  devisLines DevisLine[]
+}
+
+// ============ DEVIS LINES ============
+model DevisLine {
+  id          Int     @id @default(autoincrement())
+  orderId     Int     @map("order_id")
+  position    Int     @default(0)
+  articleId   Int?    @map("article_id")
+  designation String
+  description String?
+  quantity    Float   @default(1)
+  unit        String  @default("unite")
+  unitPrice   Float   @default(0) @map("unit_price")
+  discountType  String @default("none") @map("discount_type")
+  discountValue Float @default(0) @map("discount_value")
+  tvaRate     Float   @default(20) @map("tva_rate")
+  lineTotalHt Float   @default(0) @map("line_total_ht")
+  lineTotalTva Float  @default(0) @map("line_total_tva")
+  lineTotalTtc Float  @default(0) @map("line_total_ttc")
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  article Article? @relation(fields: [articleId], references: [id], onDelete: SetNull)
+
+  @@map("devis_lines")
+}
+
+// ============ COMPANY SETTINGS ============
+model CompanySetting {
+  id        Int     @id @default(autoincrement())
+  key       String  @unique
+  value     String?
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("company_settings")
+}
+
+// ============ DEVIS TEMPLATES ============
+model DevisTemplate {
+  id          Int     @id @default(autoincrement())
+  name        String
+  description String?
+  isActive    Int     @default(1) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  lines DevisTemplateLine[]
+
+  @@map("devis_templates")
+}
+
+model DevisTemplateLine {
+  id          Int     @id @default(autoincrement())
+  templateId  Int     @map("template_id")
+  position    Int     @default(0)
+  articleId   Int?    @map("article_id")
+  designation String
+  description String?
+  quantity    Float   @default(1)
+  unit        String  @default("unite")
+  unitPrice   Float   @default(0) @map("unit_price")
+  discountType  String @default("none") @map("discount_type")
+  discountValue Float @default(0) @map("discount_value")
+  tvaRate     Float   @default(20) @map("tva_rate")
+  notes       String?
+
+  template DevisTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  article  Article?      @relation(fields: [articleId], references: [id], onDelete: SetNull)
+
+  @@map("devis_template_lines")
+}
