@@ -1,7 +1,5 @@
-import { getAllArticles } from "@/lib/articles";
-import { DevisForm } from "@/components/devis/DevisForm";
+import { DevisFormV2 } from "@/components/devis/DevisFormV2";
 
-export default async function NouveauDevisPage() {
-  const articles = await getAllArticles();
-  return <DevisForm orderId={null} initialOrder={null} articles={articles} />;
+export default function NouveauDevisPage() {
+  return <DevisFormV2 devisReference={null} initialDevis={null} />;
 }

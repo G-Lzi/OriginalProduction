@@ -21,9 +21,9 @@ export async function searchClients(query: string, limit = 10) {
   return prisma.client.findMany({
     where: {
       OR: [
-        { name: { contains: query, mode: "insensitive" } },
-        { companyName: { contains: query, mode: "insensitive" } },
-        { email: { contains: query, mode: "insensitive" } },
+        { name: { contains: query } },
+        { companyName: { contains: query } },
+        { email: { contains: query } },
       ],
     },
     orderBy: { name: "asc" },
